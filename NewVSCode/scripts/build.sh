@@ -88,7 +88,7 @@ build_icon() {
     local json="${ICON_SRC_DIR}/${v}/icon.json"
     [ -f "$json" ] || die "missing icon.json: $json"
     local name; name="$(icon_name_for "$v")"
-    local bundle="${ICON_OUT}/${name}.icon"
+    local bundle="${ROOT}/${ICON_OUT}/${name}.icon"
     log "icon: ${v} -> ${name}.icon"
     rm -rf "$bundle"; mkdir -p "${bundle}/Assets"
     cp "$json"        "${bundle}/icon.json"
@@ -103,9 +103,9 @@ build_car() {
   require actool
   for v in "${VARIANTS[@]}"; do
     local name; name="$(icon_name_for "$v")"
-    local bundle="${ICON_OUT}/${name}.icon"
+    local bundle="${ROOT}/${ICON_OUT}/${name}.icon"
     [ -d "$bundle" ] || die "missing .icon bundle: $bundle (run 'icon' first)"
-    local out="${CAR_OUT}/${v}"
+    local out="${ROOT}/${CAR_OUT}/${v}"
     rm -rf "$out"; mkdir -p "$out"
     log "car: ${name}.icon -> ${out}/Assets.car"
     actool "$bundle" --compile "$out" \
