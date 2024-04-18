@@ -1,0 +1,51 @@
+# FinderZIP — icon & app build
+# Thin wrapper over scripts/build.sh. Run `make help` for details.
+
+BUILD := ./scripts/build.sh
+SUBDIRS := AnyToPDF FinderZIP NewMD NewText NewTerminal NewVSCode Shlink
+
+.PHONY: all icons icns icon car apps clean cache-reset help
+
+all: ## Rebuild everything: icns -> icon -> car -> apps
+	@for dir in $(SUBDIRS); do \
+		$(MAKE) -C $$dir all; \
+	done
+
+icons: ## Rebuild icons only (icns + icon + car)
+	@for dir in $(SUBDIRS); do \
+		$(MAKE) -C $$dir icons; \
+	done
+
+icns: ## Generate legacy .icns from master_1024.png
+	@for dir in $(SUBDIRS); do \
+		$(MAKE) -C $$dir icns; \
+	done
+
+icon: ## Assemble Icon Composer .icon bundles from SVG + json
+	@for dir in $(SUBDIRS); do \
+		$(MAKE) -C $$dir icon; \
+	done
+
+car: ## Compile Assets.car from the .icon bundles (actool)
+	@for dir in $(SUBDIRS); do \
+		$(MAKE) -C $$dir car; \
+	done
+
+apps: ## Duplicate the template app and install icons
+	@for dir in $(SUBDIRS); do \
+		$(MAKE) -C $$dir apps; \
+	done
+
+clean: ## Remove the build/ directory
+	@for dir in $(SUBDIRS); do \
+		$(MAKE) -C $$dir clean; \
+	done
+
+cache-reset: ## Restart Dock & Finder to flush the icon cache
+	@for dir in $(SUBDIRS); do \
+		$(MAKE) -C $$dir cache-reset; \
+	done
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
