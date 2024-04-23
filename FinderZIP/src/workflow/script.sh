@@ -24,7 +24,11 @@ fi
 # 圧縮オプションの準備（p7zipが使えるか確認）
 # 7zコマンドの存在確認とパス取得
 sevenzip=""
-if [ -x "/opt/homebrew/bin/7z" ]; then
+if [ -x "/opt/homebrew/bin/7zz" ]; then
+  sevenzip="/opt/homebrew/bin/7zz"
+elif [ -x "/usr/local/bin/7zz" ]; then
+  sevenzip="/usr/local/bin/7zz"
+elif [ -x "/opt/homebrew/bin/7z" ]; then
   sevenzip="/opt/homebrew/bin/7z"
 elif [ -x "/usr/local/bin/7z" ]; then
   sevenzip="/usr/local/bin/7z"

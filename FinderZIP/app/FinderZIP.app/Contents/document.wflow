@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>AMApplicationBuild</key>
-	<string>528</string>
+	<string>534</string>
 	<key>AMApplicationVersion</key>
 	<string>2.10</string>
 	<key>AMDocumentVersion</key>
@@ -162,7 +162,11 @@ fi
 # 圧縮オプションの準備（p7zipが使えるか確認）
 # 7zコマンドの存在確認とパス取得
 sevenzip=""
-if [ -x "/opt/homebrew/bin/7z" ]; then
+if [ -x "/opt/homebrew/bin/7zz" ]; then
+  sevenzip="/opt/homebrew/bin/7zz"
+elif [ -x "/usr/local/bin/7zz" ]; then
+  sevenzip="/usr/local/bin/7zz"
+elif [ -x "/opt/homebrew/bin/7z" ]; then
   sevenzip="/opt/homebrew/bin/7z"
 elif [ -x "/usr/local/bin/7z" ]; then
   sevenzip="/usr/local/bin/7z"
@@ -432,7 +436,7 @@ fi
 				<key>isViewVisible</key>
 				<integer>1</integer>
 				<key>location</key>
-				<string>395.500000:844.000000</string>
+				<string>309.000000:317.000000</string>
 				<key>nibPath</key>
 				<string>/System/Library/Automator/Run Shell Script.action/Contents/Resources/Base.lproj/main.nib</string>
 			</dict>
@@ -442,7 +446,7 @@ fi
 	</array>
 	<key>connectors</key>
 	<dict>
-		<key>D0750A5A-A421-4B74-B9D6-2FCECD588E28</key>
+		<key>35EC5F49-FEDD-43B0-8B41-A5FEBA614310</key>
 		<dict>
 			<key>from</key>
 			<string>BD324BC8-5D6F-4EA9-A557-0C20D162AFBB - BD324BC8-5D6F-4EA9-A557-0C20D162AFBB</string>
