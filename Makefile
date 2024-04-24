@@ -7,8 +7,10 @@ SUBDIRS := AnyToPDF FinderZIP NewMD NewText NewTerminal NewVSCode Shlink
 .PHONY: all icons icns icon car apps clean cache-reset help
 
 all: ## Rebuild everything: icns -> icon -> car -> apps
-	@for dir in $(SUBDIRS); do \
+	@mkdir -p apps; \
+	for dir in $(SUBDIRS); do \
 		$(MAKE) -C $$dir all; \
+		cp -R $$dir/build/apps/*.app apps/; \
 	done
 
 icons: ## Rebuild icons only (icns + icon + car)
@@ -32,14 +34,17 @@ car: ## Compile Assets.car from the .icon bundles (actool)
 	done
 
 apps: ## Duplicate the template app and install icons
-	@for dir in $(SUBDIRS); do \
+	@mkdir -p apps; \
+	for dir in $(SUBDIRS); do \
 		$(MAKE) -C $$dir apps; \
+		cp -R $$dir/build/apps/*.app apps/; \
 	done
 
 clean: ## Remove the build/ directory
 	@for dir in $(SUBDIRS); do \
 		$(MAKE) -C $$dir clean; \
 	done
+	rm -rf apps
 
 cache-reset: ## Restart Dock & Finder to flush the icon cache
 	@for dir in $(SUBDIRS); do \
