@@ -7,13 +7,16 @@
     - [2.2. NewMD.app](#22-newmdapp)
     - [2.3. NewTerminal.app](#23-newterminalapp)
     - [2.4. FinderZIP.app](#24-finderzipapp)
+      - [必要なコマンド](#必要なコマンド)
       - [圧縮ファイル名について](#圧縮ファイル名について)
       - [Windowsでの文字化け問題について](#windowsでの文字化け問題について)
       - [ZipCrypto形式, AES256形式](#zipcrypto形式-aes256形式)
     - [2.5. NewVSCode.app](#25-newvscodeapp)
+      - [必要なアプリケーション](#必要なアプリケーション)
     - [2.6. AnyToPDF.app](#26-anytopdfapp)
-      - [必要なコマンド](#必要なコマンド)
+      - [必要なコマンド](#必要なコマンド-1)
     - [2.6. Shlink.app](#26-shlinkapp)
+      - [必要なコマンド](#必要なコマンド-2)
       - [画質・品質レベル](#画質品質レベル)
 
 
@@ -64,6 +67,20 @@ Finderで .app をインストールした場所を開き、Commandキーを押�
 
 選択したファイルをZIPで圧縮するボタン。パスワード付きZIPも作成可能。
 
+#### 必要なコマンド
+
+- 7zip (sevenzip) または p7zip
+  - sevenzip: 本家の7zip
+  - p7zip: Unix/macOS 向け移植版・派生版
+
+以下のようにインストールします。
+
+```shell
+% brew install sevenzip
+または
+% brew install p7zip
+```
+
 #### 圧縮ファイル名について
 圧縮ファイルは、現在のディレクトリに、**Archive_<日付>.zip** または **Archive_<日付>_encripted.zip** というファイル名で圧縮ファイルが作成されます。フォルダが1個のみ選択されている場合は、**<フォルダ名>.zip** というファイル名で圧縮ファイルが作成されます。
 
@@ -80,6 +97,16 @@ Homebrewで p7zip (7zコマンド) をインストールすることにより、
 
 選択したファイルをVS-Codeの新規ウインドウで開くボタン。
 既存のウィンドウがどこにあっても、現在のデスクトップ上でVS-Codeを開きます。
+
+#### 必要なアプリケーション
+
+- Visual Studio Code: https://code.visualstudio.com/
+
+VS Codeは homebrew を使って以下のようにインストールすることもできます。
+
+```shell
+% brew install visual-studio-code
+```
 
 ### 2.6. AnyToPDF.app
 <img src="https://github.com/n-ando/FinderTools/blob/main/AnyToPDF/src/icon/light/master_1024.png" width=32>
@@ -121,16 +148,33 @@ pandoc, mactexについては、以下のコマンドであらかじめインス
 
 Word, PowerPoint, ZIPについては、内包する画像ファイルや動画ファイルを縮小してファイルサイズを縮小します。
 
+#### 必要なコマンド
+
+- Word: 不要, Wordファイルを展開して個別に画像等を圧縮
+- PowerPoint: 不要, PowerPointファイルを展開して個別に画像等を圧縮
+- ZIP: zip/unzip (macOS標準)
+- PDF: gs (ghostscript)
+- 画像ファイル: ImageMagick
+- 動画ファイル: ffmpeg
+
+ghostscript, ImageMagick, ffmpeg については、以下のコマンドであらかじめインストールしておいてください。
+
+```shell
+% brew install ghostscript imagemagick ffmpegmactex pandoc
+```
 
 #### 画質・品質レベル
 以下の4段階から、圧縮レベルを選択して、圧縮を行います。
 
-- screen: 低画質・最小サイズ, サイズ:1024, 品質:60
-- ebook: 中程度, 画面閲覧用, サイズ:1280, 品質:70
-- printer: 高品質, 通常印刷用, サイズ:1920, 品質:80
-- prepress: 最高品質, 高品質印刷用, サイズ:2560, 品質:90
+| プリセット名  |       PDF等         |       画像         |   動画   |
+|-------------|---------------------|--------------------|---------|
+| **screen**  | 低画質・最小サイズ     | サイズ:1024, 品質:60 | w720    |
+| **ebook**   | 中程度, 画面閲覧用    | サイズ:1280, 品質:70 | w1080   |
+| **printer** | 高品質, 通常印刷用    | サイズ:1920, 品質:80 | w1440   |
+| **prepress**| 最高品質, 高品質印刷用 | サイズ:2560, 品質:90 | 元サイズ |
 
-サイズは縦横のサイズのうち、そのサイズを超えた場合はリサイズします。
+画像サイズは縦横のサイズのうち、そのサイズを超えた場合はリサイズします。
 品質は、ImageMagic の品質レベル値です。
+
 
 
