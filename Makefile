@@ -48,7 +48,7 @@ clean: ## Remove the build/ directory
 	@for dir in $(SUBDIRS); do \
 		$(MAKE) -C $$dir clean; \
 	done
-	rm -rf apps
+	rm -rf apps dist
 
 cache-reset: ## Restart Dock & Finder to flush the icon cache
 	@for dir in $(SUBDIRS); do \
