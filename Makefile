@@ -13,6 +13,10 @@ all: ## Rebuild everything: icns -> icon -> car -> apps
 		cp -R $$dir/build/apps/*.app apps/; \
 	done
 
+# Makefile に追加
+dmg: all ## Build all apps and package them into dist/FinderTools-<ver>.dmg
+	./scripts/make_dmg.sh
+
 icons: ## Rebuild icons only (icns + icon + car)
 	@for dir in $(SUBDIRS); do \
 		$(MAKE) -C $$dir icons; \
