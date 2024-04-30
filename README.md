@@ -20,25 +20,95 @@
       - [画質・品質レベル](#画質品質レベル)
 
 
-Finderのツールバーに配置して使用するためのツール群です。以下のようにFinderにTerminalを開くボタンや、空のテキストファイルを作成するボタンを追加できます。
+Finderのツールバーに配置して使用するためのツール群です。以下のアプリケーションがあります。
+
+- **NewText.app**:     空のテキストファイルを作成する
+- **NewMD.app**:       空のMarkdownファイルを作成する
+- **NewTerminal.app**: 現在のディレクトリで Terminal を起動する
+- **FinderZIP.app**:   パスワード無/有のZIP/7zファイルを作成する
+- **NewVSCode.app**:   指定したファイルを VS-Codeで開く
+- **AnyToPDF.app**:    様々なファイル (テキスト,MD,画像,Word,PPT等) を一括でPDFに変換する
+- **Shlink.app**:      様々なファイル (Word,PPT,ZIP,PDF,画像,動画) のサイズを一括で小さくする
+
+以下のようにFinderにTerminalを開くボタンや、空のテキストファイルを作成するボタンを追加できます。
 
 <img src="https://github.com/n-ando/FinderTools/blob/main/figs/findertool_example.png" width=800>
 
+
 ## 1. インストール
 
-インストーラやパッケージは用意していないので git から clone するなどして .app 群をダウンロードしてください。
+### 1.1 Homebrew
+Homebrew の Tap を使ってインストールするのが最も簡単です。Homebrew をインストールしていない場合は、以下のページの手順に従って Homebrew をインストールしてください。このツールを動作させるためにも Homebrew でインストールするいくつかのコマンドが必要になります。
+
+- Homebrew: https://sites.google.com/view/homebrewsh/homebrew
+
+Homebrewが入っている状態で、以下の手順で FindrTools をインストールします。
 
 ```shell
-$ git clone https://github.com/n-ando/FinderTools
+# 1. tap を追加(初回のみ)
+$ brew tap n-ando/findertools
+
+# 2. tap を信頼する(Homebrew のバージョンによっては要求されます)
+$ brew trust n-ando/findertools
+
+# 3. cask をインストール
+$ brew install --cask findertools
 ```
 
+以上のコマンドで、アプリケーションが以下のディレクトリにインストールされます。
+
+| インストールディレクトリ           | アプリの種類      |
+|--------------------------------|-----------------|
+| /Applications/FinderTools      | 通常版アプリ      |
+| /Applications/FinderTools_dark | ダークテーマアプリ | 
+
+### 1.2 ソースからインストール
+GitHub から clone するなどして取得したソースから、アプリケーションをビルドします。
+
+```shell
+# 1. GitHub からソースコードをクローン
+$ git clone https://github.com/n-ando/FinderTools
+
+# 2. 作成された FinderTools に移動
+$ cd FinderTools
+
+# 3. アプリをビルド
+$ make
+# app ディレクトリの下に .app アプリケーションが生成される。
+```
+
+app ディレクトリの下に、.app ファイルが生成されるので、/Applications (アプリケーション) ディレクトリの下にコピーしてください。
+
+### 1.3 アプリの種類
 なお、appファイルは、アイコンの色によってライトテーマ（通常テーマ）とダークテーマ用に分かれています。
+
 - <アプリ名>_dark.app: ダークテーマ用アプリ
 - <アプリ名>_light.app: ライトテーマ用アプリ
 
-つぎに、.app ファイルを /Application または適当な場所にコピーします。使用しているテーマに合わせて、適切なappファイルをコピーしてください。
+システムの画面テーマ (外観モード) は、設定画面の「設定」>「外観」以下の
+- 「外観モード」
+- 「アイコンのウィジェットのスタイル」
 
-Finderで .app をインストールした場所を開き、Commandキーを押しながら、Finderのツールバーにドラッグ&ドロップして、好きな位置へ配置します。
+で変更できます。
+
+Tahoe以降のアプリケーションでは、外観テーマ (アイコンスタイル) に連動した デフォルト(ライト)/ダーク/モノクロ に対応したアイコンを設定することができます。
+
+それぞれのアプリケーションには、以下のデザイのアイコンが設定されています。
+
+| アプリ\アイコン | デフォルト(ライト) | ダーク | クリア |
+|---------------|-----------------|-------|-------|
+| Light         | Light | Dark | モノクロ |
+| Dark          | Dark  | Dark | モノクロ | 
+
+_light.app のライトテーマ用アプリは、デフォルト (ライト) テーマとダークテーマの両方のデザインのアイコンが含まれています。
+_dark.app のダークテーマ用のアプリは、デフォルトテーマとダークテーマの両方にダークテーマのアイコンのみ含まれています。
+
+画面のテーマとアイコンは設定で独立に指定できます。ダークテーマだが、アイコンデザインはデフォルト (ライト) を使いたい場合は、_dark.app を使用してください。
+
+
+### 1.4 Finderツールバーへの配置
+
+Finderで /Applications (アプリケーション) を開き、Commandキーを押しながら、Finderのツールバーにドラッグ&ドロップして、好きな位置へ配置します。
 
 <img src="https://github.com/n-ando/FinderTools/blob/main/figs/command_drug.png" width=800>
 
