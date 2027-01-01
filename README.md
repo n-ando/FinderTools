@@ -65,17 +65,19 @@ $ brew trust n-ando/findertools
 $ brew install --cask findertools
 ```
 
-FinderTools の Cask は、全機能で使う次のパッケージを依存関係としてインストールします。
+FinderTools の Cask は、次のパッケージを依存関係としてインストールします。
 
 | アプリ | Formula | Cask |
 |---|---|---|
 | NewText、NewMD、NewTerminal | macOS 標準機能のみ | — |
 | FinderZIP | sevenzip、python3 | — |
 | NewVSCode | — | visual-studio-code |
-| AnyToPDF | pandoc | mactex、microsoft-word、microsoft-powerpoint |
+| AnyToPDF | pandoc | mactex |
 | Shlink | ffmpeg、ghostscript、imagemagick | — |
 
-Word と PowerPoint の利用には別途ライセンスと初期設定が必要です。Homebrew の Office 一式と単体版、MacTeX と BasicTeX・MacTeX No GUI はそれぞれ競合します。既存の環境をそのまま使用する場合は、DMG からアプリを直接コピーする方法もあります。
+Microsoft Office は自動インストールされません。AnyToPDF で Word 文書を PDF に変換するには Microsoft Word、PowerPoint 資料を変換するには Microsoft PowerPoint を別途ご用意ください。Shlink での縮小にはどちらも不要です。
+
+MacTeX は BasicTeX・MacTeX No GUI と競合します。既存の環境をそのまま使用する場合は、DMG からアプリを直接コピーする方法もあります。
 
 以上のコマンドで、アプリケーションが以下のディレクトリにインストールされます。
 
