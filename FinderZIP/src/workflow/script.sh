@@ -1,6 +1,8 @@
 #!/bin/bash
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
+# __PROGRESS_CLIENT__
+
 debug=false
 
 # Finderの現在のフォルダパスを取得
@@ -61,8 +63,7 @@ fi
 # 選択されたファイルの一覧、空・不可視文字要素は削除
 files=()
 for arg in "$@"; do
-  trimmed="$(echo "$arg" | tr -d '[:space:]')"
-  if [ -n "$trimmed" ] && [ -e "$arg" ]; then
+  if [ -e "$arg" ]; then
     files+=("$arg")
   fi
 done
@@ -87,7 +88,11 @@ cd "$output_dir" || exit 1
 # ファイル：ファイルパスをカレントからの相対パスにする
 relative_files=()
 for f in "${files[@]}"; do
-  rel_path=$(python3 -c "import os.path; print(os.path.relpath('$f', '$output_dir'))")
+  rel_path=${f#"${output_dir%/}/"}
+  if [[ "$rel_path" == /* ]]; then
+    rel_path=$(python3 -c 'import os, sys; print(os.path.relpath(sys.argv[1]))' "$f") || exit 1
+  fi
+  rel_path=${rel_path%/}
   if [ -e "$rel_path" ]; then
     relative_files+=("$rel_path")
   else
@@ -141,7 +146,8 @@ if [[ "$choice" == *"パスワード付き"* ]]; then
 display dialog "パスワードを入力してください：" default answer "" with hidden answer
 text returned of result
 EOF
-  )
+  ) || exit 0
+  [ -n "$password" ] || exit 0
 fi
 
 # 出力ファイル名に応じて拡張子を変える
@@ -152,36 +158,64 @@ else
 fi
 
 
-# 圧縮実行
-if [[ "$choice" == "通常ZIP（パスワードなし）" ]]; then
-  /usr/bin/zip -r "$output" "${relative_files[@]}"
+# One archive operation. A pseudo-terminal keeps per-file messages unbuffered.
+compress_archive() {
+  local cmd
+  if [ -n "$sevenzip" ]; then
+    cmd=("$sevenzip" a -bb1 -bsp0)
+    if [[ "$choice" == *7zip* ]]; then
+      cmd+=(-t7z)
+      [ -z "$password" ] || cmd+=("-p$password" -mhe=on)
+    else
+      cmd+=(-tzip)
+      [ -z "$password" ] || cmd+=("-p$password" -mem=ZipCrypto)
+    fi
+    cmd+=(-- "$output")
+  else
+    cmd=(/usr/bin/zip -r)
+    [ -z "$password" ] || cmd+=(-e)
+    cmd+=("$output" --)
+  fi
 
-elif [[ "$choice" == "暗号化ZIP（パスワード付き）" ]]; then
-  expect <<EOF
-spawn /usr/bin/zip -r -e "$output" ${relative_files[@]}
-expect "Enter password:"
-send "$password\r"
-expect "Verify password:"
-send "$password\r"
-expect eof
-EOF
+  ZIP_PASSWORD="$password" /usr/bin/expect -f - "${cmd[@]}" "${relative_files[@]}" <<'TCL'
+set timeout -1
+log_user 0
+set secret $env(ZIP_PASSWORD)
+unset env(ZIP_PASSWORD)
+spawn -noecho {*}$argv
+expect {
+    -re {(^|[\r\n])(Enter password:|Verify password:)} {
+        send -- "$secret\r"
+        exp_continue
+    }
+    -re {(^|[\r\n]) *(adding: |updating: |\+ |U )([^\r\n]+)} {
+        set path $expect_out(3,string)
+        regsub { \((deflated|stored) [0-9]+%\)$} $path {} path
+        puts stdout $path
+        flush stdout
+        exp_continue
+    }
+    eof
+}
+set result [wait]
+if {[lindex $result 2] != 0 || [llength $result] > 4} {exit 1}
+exit [lindex $result 3]
+TCL
+}
 
-elif [[ "$choice" == "通常ZIP（7z, パスワードなし）" ]]; then
-  "$sevenzip" a -tzip "$output" "${relative_files[@]}"
-
-elif [[ "$choice" == "暗号化ZIP（7z, パスワード付き）" ]]; then
-  "$sevenzip" a -tzip -p"$password" -mem=ZipCrypto "$output" "${relative_files[@]}"
-#  "$sevenzip" a -tzip -p"$password" -mem=AES256 "$output" "${relative_files[@]}"
-
-elif [[ "$choice" == "通常7zip（7z, パスワードなし）" ]]; then
-  "$sevenzip" a -t7z "$output" "${relative_files[@]}"
-
-elif [[ "$choice" == "暗号化7zip（7z, パスワード付き）" ]]; then
-  "$sevenzip" a -t7z -p"$password" -mhe=on "$output" "${relative_files[@]}"
-fi
-
-# 圧縮結果の確認
-if [ ! -f "$output" ]; then
+progress_start FinderZIP
+i=0
+for f in "${relative_files[@]}"; do
+  progress add "$((++i))" "$f"
+done
+if [ -z "$sevenzip" ] || [ "$i" -eq 1 ]; then progress run 1; fi
+compress_archive | while IFS= read -r current; do
+  progress archive "" "$current"
+done
+rc=${PIPESTATUS[0]}
+if [ "$rc" -ne 0 ] || [ ! -f "$output" ]; then
+  progress abort
   osascript -e 'display dialog "ZIPファイルの作成に失敗しました。" buttons {"OK"}'
   exit 1
 fi
+progress end
