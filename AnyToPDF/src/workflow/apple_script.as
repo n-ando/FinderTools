@@ -18,56 +18,62 @@ on run {input, parameters}
 		return
 	end if
 	
-	set totalCount to count of selectedItems
 	set processedCount to 0
 	
-	display notification ((totalCount as text) & " 件のファイルをPDFに変換します。") with title "PDF変換開始"
-	
+	set eventFile to ""
+	try
+		set eventFile to do shell script "__LAUNCH__"
+	end try
+	set rowID to 0
+	repeat with f in selectedItems
+		set rowID to rowID + 1
+		my progressEvent(eventFile, "add", rowID, POSIX path of f)
+	end repeat
+
 	repeat with f in selectedItems
 		set processedCount to processedCount + 1
-		
+		my progressEvent(eventFile, "run", processedCount, "")
 		set inPath to POSIX path of f
-		set fileName to my fileNameFromPath(inPath)
-		set extName to my lowerExt(inPath)
-		set outPath to my makeOutputPath(inPath)
-		
-		display notification "処理中: " & fileName with title "PDF変換中" subtitle ((processedCount as text) & " / " & (totalCount as text))
-		
+		set outcome to "done"
 		try
+			set extName to my lowerExt(inPath)
+			set outPath to my makeOutputPath(inPath)
 			if wordExts contains extName then
 				my removeExistingFile(outPath)
 				my convertWordToPDF(inPath, outPath)
-				set convertedCount to convertedCount + 1
 				
 			else if pptExts contains extName then
 				my removeExistingFile(outPath)
 				my convertPowerPointToPDF(inPath, outPath)
-				set convertedCount to convertedCount + 1
 				
 			else if markdownExts contains extName then
 				my removeExistingFile(outPath)
 				my convertMarkdownByPandoc(inPath, outPath)
-				set convertedCount to convertedCount + 1
 				
 			else if plainTextExts contains extName then
 				my removeExistingFile(outPath)
 				my convertByCupsFilter(inPath, outPath)
-				set convertedCount to convertedCount + 1
 				
 			else if imageExts contains extName then
 				my removeExistingFile(outPath)
 				my convertByCupsFilter(inPath, outPath)
-				set convertedCount to convertedCount + 1
 				
 			else
+				set outcome to "skip"
 				set end of unsupportedItems to inPath
 			end if
 			
+			if outcome is "done" then
+				do shell script "/bin/test -s " & quoted form of outPath
+				set convertedCount to convertedCount + 1
+			end if
 		on error errMsg number errNum
+			set outcome to "failed"
 			set end of failedItems to inPath & " : " & errMsg
-			display notification fileName with title "PDF変換失敗" subtitle errMsg
 		end try
+		my progressEvent(eventFile, outcome, processedCount, "")
 	end repeat
+	my progressEvent(eventFile, "end", 0, "")
 	
 	set msg to (convertedCount as text) & " 件のファイルをPDFに変換しました。"
 	
@@ -210,20 +216,13 @@ on makeOutputPath(posixPath)
 end makeOutputPath
 
 
-on fileNameFromPath(posixPath)
-	set oldDelims to AppleScript's text item delimiters
-	set AppleScript's text item delimiters to "/"
-	set parts to text items of posixPath
-	
-	if parts is {} then
-		set AppleScript's text item delimiters to oldDelims
-		return posixPath
-	end if
-	
-	set fileName to item -1 of parts
-	set AppleScript's text item delimiters to oldDelims
-	return fileName
-end fileNameFromPath
+on progressEvent(eventFile, eventName, rowID, itemPath)
+	if eventFile is "" then return
+	try
+		set targetFile to quoted form of eventFile
+		do shell script "test -f " & targetFile & " && printf '%s\\0%s\\0%s\\0' " & quoted form of eventName & " " & (rowID as text) & " " & quoted form of itemPath & " >> " & targetFile
+	end try
+end progressEvent
 
 
 on joinList(theList, delimiter)
