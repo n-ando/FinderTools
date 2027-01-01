@@ -18,6 +18,7 @@ if [ -z "${BASH_VERSION:-}" ]; then
     exit 0
 fi
 
+# __PROGRESS_CLIENT__
 set +e
 IFS=$'\n\t'
 
@@ -227,6 +228,8 @@ accept_output() {
     if [ ! -s "$tmp" ]; then
         log "FAIL: ${label}: $(basename "$src") -> output is empty."
         rm -f "$tmp"
+        outcome=failed
+        reason="変換結果が空です"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -235,7 +238,13 @@ accept_output() {
     tmp_size="$(filesize "$tmp")"
 
     if [ "$src_size" -eq 0 ] || [ "$tmp_size" -lt "$src_size" ] || [ "$WRITE_OUTPUT_IF_NOT_SMALLER" = "1" ]; then
-        mv -f "$tmp" "$dst"
+        if ! mv -f "$tmp" "$dst"; then
+            outcome=failed
+            reason="保存に失敗しました"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+            return 0
+        fi
+        outcome=done
         OUTPUT_COUNT=$((OUTPUT_COUNT + 1))
         if [ "$tmp_size" -lt "$src_size" ]; then
             log "OK: ${label}: $(basename "$src") -> $(basename "$dst") ($(human_size "$src_size") -> $(human_size "$tmp_size"))"
@@ -246,6 +255,7 @@ accept_output() {
     fi
 
     rm -f "$tmp"
+    reason="縮小効果なし（$(human_size "$src_size") → $(human_size "$tmp_size")）"
     SKIP_COUNT=$((SKIP_COUNT + 1))
     log "SKIP: ${label}: $(basename "$src") would not become smaller ($(human_size "$src_size") -> $(human_size "$tmp_size")). No output file was written."
     return 0
@@ -277,6 +287,8 @@ accept_smaller_in_place() {
 
     if [ ! -s "$tmp" ]; then
         rm -f "$tmp"
+        outcome=failed
+        reason="変換結果が空です"
         MEDIA_FAIL_COUNT=$((MEDIA_FAIL_COUNT + 1))
         log "  media FAIL: $label -> output is empty"
         return 0
@@ -286,13 +298,20 @@ accept_smaller_in_place() {
     tmp_size="$(filesize "$tmp")"
 
     if [ "$src_size" -eq 0 ] || [ "$tmp_size" -lt "$src_size" ]; then
-        mv -f "$tmp" "$src"
+        if ! mv -f "$tmp" "$src"; then
+            outcome=failed
+            reason="保存に失敗しました"
+            MEDIA_FAIL_COUNT=$((MEDIA_FAIL_COUNT + 1))
+            return 0
+        fi
+        outcome=done
         MEDIA_OK_COUNT=$((MEDIA_OK_COUNT + 1))
         log "  media OK: $label ($(human_size "$src_size") -> $(human_size "$tmp_size"))"
         return 0
     fi
 
     rm -f "$tmp"
+    reason="縮小効果なし（$(human_size "$src_size") → $(human_size "$tmp_size")）"
     MEDIA_SKIP_COUNT=$((MEDIA_SKIP_COUNT + 1))
     log "  media SKIP: $label would not become smaller ($(human_size "$src_size") -> $(human_size "$tmp_size"))"
     return 0
@@ -305,6 +324,7 @@ compress_pdf() {
     mode="$3"
 
     if [ -z "$GS_CMD" ]; then
+        reason="Ghostscript（gs）が見つかりません"
         log "SKIP: PDF: $(basename "$src") (gs not found)"
         SKIP_COUNT=$((SKIP_COUNT + 1))
         return 0
@@ -314,6 +334,8 @@ compress_pdf() {
     tmp="$(tmp_path "pdf")"
     if [ -z "$tmp" ]; then
         log "FAIL: PDF: could not create temp file"
+        outcome=failed
+        reason="一時ファイルを作成できません"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -335,6 +357,8 @@ compress_pdf() {
     if [ "$rc" -ne 0 ]; then
         rm -f "$tmp"
         log "FAIL: PDF: $(basename "$src") (gs exit $rc)"
+        outcome=failed
+        reason="PDFの縮小に失敗しました"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -378,6 +402,7 @@ compress_image() {
     mode="$3"
 
     if [ -z "$IM_CMD" ]; then
+        reason="ImageMagick が見つかりません"
         log "SKIP: Image: $(basename "$src") (ImageMagick not found)"
         SKIP_COUNT=$((SKIP_COUNT + 1))
         return 0
@@ -388,6 +413,8 @@ compress_image() {
     tmp="$(tmp_path "$ext")"
     if [ -z "$tmp" ]; then
         log "FAIL: Image: could not create temp file"
+        outcome=failed
+        reason="一時ファイルを作成できません"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -397,6 +424,8 @@ compress_image() {
     else
         rm -f "$tmp"
         log "FAIL: Image: $(basename "$src")"
+        outcome=failed
+        reason="変換に失敗しました"
         FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
     return 0
@@ -408,14 +437,17 @@ compress_image_in_place() {
     src="$2"
 
     if [ -z "$IM_CMD" ]; then
-        MEDIA_FAIL_COUNT=$((MEDIA_FAIL_COUNT + 1))
-        log "  media FAIL: $(basename "$src") (ImageMagick not found)"
+        reason="ImageMagick が見つかりません"
+        MEDIA_SKIP_COUNT=$((MEDIA_SKIP_COUNT + 1))
+        log "  media SKIP: $(basename "$src") (ImageMagick not found)"
         return 0
     fi
 
     ext="$(get_ext "$src")"
     tmp="$(tmp_path "$ext")"
     if [ -z "$tmp" ]; then
+        outcome=failed
+        reason="一時ファイルを作成できません"
         MEDIA_FAIL_COUNT=$((MEDIA_FAIL_COUNT + 1))
         log "  media FAIL: $(basename "$src") (could not create temp file)"
         return 0
@@ -425,6 +457,8 @@ compress_image_in_place() {
         accept_smaller_in_place "$src" "$tmp" "$(basename "$src")"
     else
         rm -f "$tmp"
+        outcome=failed
+        reason="変換に失敗しました"
         MEDIA_FAIL_COUNT=$((MEDIA_FAIL_COUNT + 1))
         log "  media FAIL: $(basename "$src") (ImageMagick conversion failed)"
     fi
@@ -483,6 +517,7 @@ compress_video() {
     mode="$3"
 
     if [ -z "$FFMPEG_CMD" ]; then
+        reason="FFmpeg が見つかりません"
         log "SKIP: Video: $(basename "$src") (ffmpeg not found)"
         SKIP_COUNT=$((SKIP_COUNT + 1))
         return 0
@@ -493,6 +528,8 @@ compress_video() {
     tmp="$(tmp_path "$ext")"
     if [ -z "$tmp" ]; then
         log "FAIL: Video: could not create temp file"
+        outcome=failed
+        reason="一時ファイルを作成できません"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -516,6 +553,8 @@ compress_video() {
     fi
 
     log "FAIL: Video: $(basename "$src")"
+    outcome=failed
+    reason="変換に失敗しました"
     FAIL_COUNT=$((FAIL_COUNT + 1))
     return 0
 }
@@ -526,14 +565,17 @@ compress_video_in_place() {
     src="$2"
 
     if [ -z "$FFMPEG_CMD" ]; then
-        MEDIA_FAIL_COUNT=$((MEDIA_FAIL_COUNT + 1))
-        log "  media FAIL: $(basename "$src") (ffmpeg not found)"
+        reason="FFmpeg が見つかりません"
+        MEDIA_SKIP_COUNT=$((MEDIA_SKIP_COUNT + 1))
+        log "  media SKIP: $(basename "$src") (FFmpeg not found)"
         return 0
     fi
 
     ext="$(get_ext "$src")"
     tmp="$(tmp_path "$ext")"
     if [ -z "$tmp" ]; then
+        outcome=failed
+        reason="一時ファイルを作成できません"
         MEDIA_FAIL_COUNT=$((MEDIA_FAIL_COUNT + 1))
         log "  media FAIL: $(basename "$src") (could not create temp file)"
         return 0
@@ -543,6 +585,8 @@ compress_video_in_place() {
         accept_smaller_in_place "$src" "$tmp" "$(basename "$src")"
     else
         rm -f "$tmp"
+        outcome=failed
+        reason="変換に失敗しました"
         MEDIA_FAIL_COUNT=$((MEDIA_FAIL_COUNT + 1))
         log "  media FAIL: $(basename "$src") (ffmpeg conversion failed)"
     fi
@@ -554,12 +598,19 @@ process_media_file() {
     preset="$1"
     f="$2"
 
-    [ -f "$f" ] || return 0
+    if [ ! -f "$f" ]; then
+        reason="通常のファイルではありません"
+        MEDIA_SKIP_COUNT=$((MEDIA_SKIP_COUNT + 1))
+        return 0
+    fi
     e="$(get_ext "$f")"
     if is_image_ext "$e"; then
         compress_image_in_place "$preset" "$f"
     elif is_video_ext "$e"; then
         compress_video_in_place "$preset" "$f"
+    else
+        reason="未対応のメディア形式です"
+        MEDIA_SKIP_COUNT=$((MEDIA_SKIP_COUNT + 1))
     fi
     return 0
 }
@@ -571,6 +622,7 @@ compress_office() {
     mode="$3"
 
     if [ -z "$ZIP_CMD" ] || [ -z "$UNZIP_CMD" ]; then
+        reason="zip または unzip が見つかりません"
         log "SKIP: Office: $(basename "$src") (zip/unzip not found)"
         SKIP_COUNT=$((SKIP_COUNT + 1))
         return 0
@@ -585,6 +637,8 @@ compress_office() {
         rm -rf "$work"
         rm -f "$tmpout"
         log "FAIL: Office: $(basename "$src") (could not create temp area)"
+        outcome=failed
+        reason="一時ファイルを作成できません"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -600,6 +654,8 @@ compress_office() {
             rm -rf "$work"
             rm -f "$tmpout"
             log "FAIL: Office: $(basename "$src") could not be expanded (unzip exit $rc)"
+            outcome=failed
+            reason="展開に失敗しました"
             FAIL_COUNT=$((FAIL_COUNT + 1))
             return 0
         fi
@@ -617,9 +673,7 @@ compress_office() {
         list="$(mktemp "${TMPDIR:-/tmp}/finder_shrink_media.XXXXXX")"
         if [ -n "$list" ]; then
             find "$media_root" -type f -print0 > "$list"
-            while IFS= read -r -d '' f; do
-                process_media_file "$preset" "$f"
-            done < "$list"
+            process_children "$list" "$work" "$preset"
             rm -f "$list"
         fi
     else
@@ -637,6 +691,8 @@ compress_office() {
     if [ "$rc" -ne 0 ]; then
         rm -f "$tmpout"
         log "FAIL: Office: $(basename "$src") could not be rebuilt (zip exit $rc)"
+        outcome=failed
+        reason="再圧縮に失敗しました"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -652,6 +708,7 @@ compress_zip() {
     mode="$3"
 
     if [ -z "$ZIP_CMD" ] || [ -z "$UNZIP_CMD" ]; then
+        reason="zip または unzip が見つかりません"
         log "SKIP: ZIP: $(basename "$src") (zip/unzip not found)"
         SKIP_COUNT=$((SKIP_COUNT + 1))
         return 0
@@ -665,6 +722,8 @@ compress_zip() {
         rm -rf "$work"
         rm -f "$tmpout"
         log "FAIL: ZIP: $(basename "$src") (could not create temp area)"
+        outcome=failed
+        reason="一時ファイルを作成できません"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -677,6 +736,8 @@ compress_zip() {
         rm -rf "$work"
         rm -f "$tmpout"
         log "FAIL: ZIP: $(basename "$src") could not be expanded (unzip exit $rc)"
+        outcome=failed
+        reason="展開に失敗しました"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -684,10 +745,7 @@ compress_zip() {
     list="$(mktemp "${TMPDIR:-/tmp}/finder_shrink_ziplist.XXXXXX")"
     if [ -n "$list" ]; then
         find "$work" -type f -print0 > "$list"
-        while IFS= read -r -d '' f; do
-            [ -f "$f" ] || continue
-            process_file "$f" "replace"
-        done < "$list"
+        process_children "$list" "$work"
         rm -f "$list"
     fi
 
@@ -699,6 +757,8 @@ compress_zip() {
     if [ "$rc" -ne 0 ]; then
         rm -f "$tmpout"
         log "FAIL: ZIP: $(basename "$src") could not be rebuilt (zip exit $rc)"
+        outcome=failed
+        reason="再圧縮に失敗しました"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 0
     fi
@@ -707,12 +767,39 @@ compress_zip() {
     return 0
 }
 
+# Bash locals follow the call stack, including recursive ZIP processing.
+process_children() {
+    local list="$1" root="$2" preset="$3" f i=0
+    while IFS= read -r -d '' f; do
+        ((++i))
+        progress add "$row.$i" "${f#"$root"/}"
+    done < "$list"
+    i=0
+    while IFS= read -r -d '' f; do
+        ((++i))
+        process_row "$row.$i" "$f" replace "$preset" </dev/null
+    done < "$list"
+    progress run "$row"
+}
+
+process_row() {
+    local row="$1" outcome=skip reason=""
+    progress run "$row"
+    if [ -n "$4" ]; then
+        process_media_file "$4" "$2"
+    else
+        process_file "$2" "$3"
+    fi
+    progress "$outcome" "$row" "$reason"
+}
+
 process_file() {
     local src mode ext
     src="$1"
     mode="$2"
 
     if [ ! -f "$src" ]; then
+        reason="通常のファイルではありません"
         log "SKIP: $(basename "$src") is not a regular file."
         SKIP_COUNT=$((SKIP_COUNT + 1))
         return 0
@@ -737,6 +824,7 @@ process_file() {
             elif is_video_ext "$ext"; then
                 compress_video "$src" "$VIDEO_PRESET" "$mode"
             else
+                reason="未対応のファイル形式です"
                 log "SKIP: $(basename "$src") is not a supported extension."
                 SKIP_COUNT=$((SKIP_COUNT + 1))
             fi
@@ -780,6 +868,23 @@ parse_input() {
     return 0
 }
 
+report_dependencies() {
+    local packages="" warning=""
+    [ -n "$IM_CMD" ] || packages+=" imagemagick"
+    [ -n "$GS_CMD" ] || packages+=" ghostscript"
+    [ -n "$FFMPEG_CMD" ] || packages+=" ffmpeg"
+    if [ -n "$packages" ]; then
+        warning="一部の縮小ツールが見つかりません。ターミナルで次を実行してください。"$'\n'"brew install$packages"
+    fi
+    if [ -z "$ZIP_CMD" ] || [ -z "$UNZIP_CMD" ]; then
+        warning="${warning:+$warning$'\n'}macOS 標準の zip または unzip が見つかりません。"
+    fi
+    if [ -n "$warning" ]; then
+        progress warning "" "$warning"
+        log "WARN: $warning"
+    fi
+}
+
 main() {
     log "=== Finder Shrink start ==="
     log "Log: $LOG_FILE"
@@ -794,9 +899,17 @@ main() {
     log "PDF=$PDF_PRESET OFFICE=$OFFICE_PRESET IMAGE=$IMAGE_PRESET VIDEO=$VIDEO_PRESET ZIP=$ZIP_PRESET"
     log "Commands: gs=${GS_CMD:-not found}; ImageMagick=${IM_CMD:-not found}; ffmpeg=${FFMPEG_CMD:-not found}; zip=${ZIP_CMD:-not found}; unzip=${UNZIP_CMD:-not found}"
 
+    progress_start Shlink
+    report_dependencies
+    local i=0
     for item in "${FILE_ARGS[@]}"; do
-        process_file "$item" "keep"
+        progress add "$((++i))" "$item"
     done
+    i=0
+    for item in "${FILE_ARGS[@]}"; do
+        process_row "$((++i))" "$item" keep
+    done
+    progress end
 
     log "Summary: output=$OUTPUT_COUNT skip=$SKIP_COUNT fail=$FAIL_COUNT media_ok=$MEDIA_OK_COUNT media_skip=$MEDIA_SKIP_COUNT media_fail=$MEDIA_FAIL_COUNT"
     log "=== Finder Shrink done ==="
