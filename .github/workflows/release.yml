@@ -42,7 +42,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: FinderTools-dmg
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/findertools.rb
           if-no-files-found: error
 
       - name: Create GitHub Release and attach DMG
@@ -53,9 +55,9 @@ jobs:
           TAG="${GITHUB_REF#refs/tags/}"
           # 既に同タグの Release があれば DMG の追加のみ、なければ新規作成
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" dist/*.dmg --clobber
+            gh release upload "${TAG}" dist/*.dmg dist/findertools.rb --clobber
           else
-            gh release create "${TAG}" dist/*.dmg \
+            gh release create "${TAG}" dist/*.dmg dist/findertools.rb \
               --title "FinderTools ${TAG}" \
               --generate-notes
           fi
