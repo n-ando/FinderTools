@@ -126,6 +126,7 @@ build_car() {
 # ---------------------------------------------------------------------------
 build_apps() {
   require plutil
+  bash ../Progress/build.sh
   [ -d "$TEMPLATE_APP" ] || die "missing template app: $TEMPLATE_APP"
   mkdir -p "$APPS_OUT"
   for v in "${VARIANTS[@]}"; do
@@ -144,6 +145,7 @@ build_apps() {
     cp "$icns" "${res}/ApplicationStub.icns"   # legacy / fallback icon
     cp "$car"  "${res}/Assets.car"             # modern Liquid Glass icon
     plutil -replace CFBundleIconName -string "$name" "${app}/Contents/Info.plist"
+    python3 ../Progress/install.py "$app" "$APP_NAME" "$v"
     prepare_app_security_metadata "$app" "$v"
     touch "$app"                               # nudge LaunchServices/Finder
   done
