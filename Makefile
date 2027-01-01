@@ -7,7 +7,7 @@ SUBDIRS := AnyToPDF FinderZIP NewMD NewText NewTerminal NewVSCode Shlink
 .PHONY: all icons icns icon car apps clean cache-reset help
 
 all: ## Rebuild everything: icns -> icon -> car -> apps
-	@mkdir -p apps; \
+	@set -e; mkdir -p apps; \
 	for dir in $(SUBDIRS); do \
 		$(MAKE) -C $$dir all; \
 		cp -R $$dir/build/apps/*.app apps/; \
@@ -38,7 +38,7 @@ car: ## Compile Assets.car from the .icon bundles (actool)
 	done
 
 apps: ## Duplicate the template app and install icons
-	@mkdir -p apps; \
+	@set -e; mkdir -p apps; \
 	for dir in $(SUBDIRS); do \
 		$(MAKE) -C $$dir apps; \
 		cp -R $$dir/build/apps/*.app apps/; \
@@ -48,7 +48,7 @@ clean: ## Remove the build/ directory
 	@for dir in $(SUBDIRS); do \
 		$(MAKE) -C $$dir clean; \
 	done
-	rm -rf apps dist
+	rm -rf apps dist Progress/build
 
 cache-reset: ## Restart Dock & Finder to flush the icon cache
 	@for dir in $(SUBDIRS); do \
@@ -58,3 +58,15 @@ cache-reset: ## Restart Dock & Finder to flush the icon cache
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+
+.PHONY: test-progress
+test-progress: ## Test GUI events and Automator workflows with local fixtures
+	@mkdir -p Progress/build
+	@swiftc -module-cache-path "$(CURDIR)/Progress/build/cache" Progress/Job.swift Progress/JobTests.swift -o Progress/build/JobTests
+	@Progress/build/JobTests
+	@python3 -B Progress/test.py
+	@python3 -B Progress/test-pdf.py
+
+.PHONY: test-cask
+test-cask: ## Check generated Homebrew Cask metadata offline
+	@python3 -B scripts/test_cask.py

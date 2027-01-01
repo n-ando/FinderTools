@@ -30,6 +30,16 @@ Finderのツールバーに配置して使用するためのツール群です�
 - **AnyToPDF.app**:    様々なファイル (テキスト,MD,画像,Word,PPT等) を一括でPDFに変換する
 - **Shlink.app**:      様々なファイル (Word,PPT,ZIP,PDF,画像,動画) のサイズを一括で小さくする
 
+### 作業の進捗
+
+FinderZIP、AnyToPDF、Shlink は処理中に共通の進捗ウィンドウを表示します。バーは選択した項目のうち処理を終えた件数を示し、スキップと失敗も含みます。ファイル名にポインタを重ねるとパスを確認できます。
+
+- **Shlink** は ZIP や Word・PowerPoint を展開すると、内部の項目を親の下に追加します。内部の処理結果と、最終ファイルが小さくなって保存されたかどうかは個別に表示します。
+- **AnyToPDF** は未対応形式を「スキップ」、変換エラーを「失敗」と表示します。
+- **FinderZIP** は圧縮コマンドが報告する処理対象を表示します。フォルダは選択した単位で1件と数えます。圧縮ツールの出力タイミングによって、表示が遅れることがあります。
+
+ウィンドウを閉じても処理は続きます。Shlink は起動時に縮小ツールを確認し、不足があれば画面にインストール手順を表示します。「理由」列にはツールの不足、未対応形式、縮小効果がない場合の変換前後のサイズなどを表示します。長い理由はポインタを重ねると全文を確認できます。Shlink で警告やスキップがあった場合や、各アプリで失敗があった場合は、結果を確認してから閉じてください。それ以外は終了後3秒で閉じます。
+
 以下のようにFinderにTerminalを開くボタンや、空のテキストファイルを作成するボタンを追加できます。
 
 <img src="https://github.com/n-ando/FinderTools/blob/main/figs/findertool_example.png" width=800>
@@ -55,6 +65,18 @@ $ brew trust n-ando/findertools
 $ brew install --cask findertools
 ```
 
+FinderTools の Cask は、全機能で使う次のパッケージを依存関係としてインストールします。
+
+| アプリ | Formula | Cask |
+|---|---|---|
+| NewText、NewMD、NewTerminal | macOS 標準機能のみ | — |
+| FinderZIP | sevenzip、python3 | — |
+| NewVSCode | — | visual-studio-code |
+| AnyToPDF | pandoc | mactex、microsoft-word、microsoft-powerpoint |
+| Shlink | ffmpeg、ghostscript、imagemagick | — |
+
+Word と PowerPoint の利用には別途ライセンスと初期設定が必要です。Homebrew の Office 一式と単体版、MacTeX と BasicTeX・MacTeX No GUI はそれぞれ競合します。既存の環境をそのまま使用する場合は、DMG からアプリを直接コピーする方法もあります。
+
 以上のコマンドで、アプリケーションが以下のディレクトリにインストールされます。
 
 | インストールディレクトリ           | アプリの種類      |
@@ -74,10 +96,14 @@ $ cd FinderTools
 
 # 3. アプリをビルド
 $ make
-# app ディレクトリの下に .app アプリケーションが生成される。
+# apps ディレクトリの下に .app アプリケーションが生成される。
 ```
 
-app ディレクトリの下に、.app ファイルが生成されるので、/Applications (アプリケーション) ディレクトリの下にコピーしてください。
+apps ディレクトリの下に、.app ファイルが生成されるので、/Applications (アプリケーション) ディレクトリの下にコピーしてください。
+
+ビルドには Xcode（actool、Swift コンパイラ）と Python 3 を使用します。3アプリはビルド時に各 `src/workflow` のスクリプトを Automator テンプレートに反映します。共通の `Progress/` からビルドした独立プロセス `FinderProgress`（macOS 14 以降、Apple Silicon / Intel）を各テーマの `Contents/Helpers` に組み込み、署名します。Homebrew Cask でのアプリ配置は従来どおりで、GUI 用の追加インストールは不要です。
+
+実行ごとに専用の一時ファイルを使い、イベント種別・項目番号・内容（パス、理由、警告など）を NUL 区切りで渡します。パスワードは書き込みません。GUI の終了後に起動側がファイルを削除します。`make test-progress` で状態遷移、ZIP 作成、入れ子の縮小処理、PDF 変換のテストを実行できます。
 
 ### 1.3 アプリの種類
 なお、appファイルは、アイコンの色によってライトテーマ（通常テーマ）とダークテーマ用に分かれています。
@@ -227,10 +253,10 @@ Word, PowerPoint, ZIPについては、内包する画像ファイルや動画�
 - 画像ファイル: ImageMagick
 - 動画ファイル: ffmpeg
 
-ghostscript, ImageMagick, ffmpeg については、以下のコマンドであらかじめインストールしておいてください。
+依存関係を定義した新しい Cask からインストールすると、Homebrew が次の3つのツールを自動で導入します。以前の Cask や DMG から直接インストールした場合は、Shlink が案内する不足分だけを追加できます。3つとも必要な場合は次のコマンドを実行してください。
 
 ```shell
-% brew install ghostscript imagemagick ffmpegmactex pandoc
+% brew install imagemagick ghostscript ffmpeg
 ```
 
 #### 画質・品質レベル
@@ -248,3 +274,12 @@ ghostscript, ImageMagick, ffmpeg については、以下のコマンドであ�
 
 
 
+
+
+## Homebrew 配布用 Cask の更新
+
+1. リリースタグ（例 `v1.2.3`）の付いたクリーンな状態で `make dmg` を実行します。`dist/FinderTools-v1.2.3.dmg` と、その SHA-256、アプリ一覧、全アプリの依存関係を含む `dist/findertools.rb` が生成されます。
+2. タグ用リリースワークフローでは、DMG と Cask を同じリリースに添付します。手動ビルド時は両方がビルド成果物に含まれます。
+3. DMG の公開後、生成した `findertools.rb` を配布用 Tap の `Casks/findertools.rb` に反映します。Tap は別管理です。ローカルの作業中ビルドでは URL にコミット情報などが含まれるため、そのまま配布には使用しないでください。
+
+依存関係は [Homebrew の depends_on](https://docs.brew.sh/Cask-Cookbook#depends_on-formula) で宣言しています。アプリ自身がパッケージをインストールすることはありません。
