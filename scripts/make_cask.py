@@ -39,16 +39,17 @@ def render(dmg, staging):
   desc "Finder toolbar utilities for macOS"
   homepage "https://github.com/n-ando/FinderTools"
 
-  # FinderZIP: python3, 7zz / AnyToPDF: pandoc, LuaLaTeX, Word, PowerPoint
+  # FinderZIP: python3, 7zz / AnyToPDF: pandoc, LuaLaTeX
   # Shlink: ffmpeg, gs, magick / NewVSCode: code
   depends_on formula: ["ffmpeg", "ghostscript", "imagemagick", "pandoc", "python3", "sevenzip"]
-  depends_on cask: ["mactex", "microsoft-powerpoint", "microsoft-word", "visual-studio-code"]
+  depends_on cask: ["mactex", "visual-studio-code"]
   depends_on macos: ">= :sonoma"
 
 ''' + "\n".join(apps) + """
 
   caveats <<~EOS
-    Word と PowerPoint の利用には別途ライセンスと初期設定が必要です。
+    Microsoft Office は自動インストールされません。
+    AnyToPDF で Word・PowerPoint ファイルを PDF に変換する場合は、対応するアプリを別途ご用意ください。
     MacTeX のインストール後はターミナルを開き直してください。
   EOS
 end
